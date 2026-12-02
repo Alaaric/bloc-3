@@ -48,14 +48,14 @@ router.get('/api/session', authenticateToken, (req, res) => {
     }
 });
 
-router.get('/api/statistics', (req, res) => {
+router.get('/api/statistics', (req, res, next) => {
     const totalBooksQuery = 'SELECT COUNT(*) AS total_books FROM livres';
     const totalUsersQuery = 'SELECT COUNT(*) AS total_users FROM utilisateurs';
 
     db.query(totalBooksQuery, (err, booksResult) => {
-        if (err) throw err;
+        if (err) return next(err);
         db.query(totalUsersQuery, (err, usersResult) => {
-            if (err) throw err;
+            if (err) return next(err);
             res.json({
                 total_books: booksResult[0].total_books,
                 total_users: usersResult[0].total_users
@@ -76,5 +76,16 @@ router.get("*", (_, res) => {
         path.join(__dirname, "./webpub/index.html")
     );
 });
+
+// Gestionnaire d'erreurs central : toute erreur transmise par next(err) arrive ici.
+// Le serveur ne plante plus et le détail technique (SQL, pile) n'est jamais renvoyé au client.
+router.use((err, req, res, next) => {
+    if (res.headersSent) return next(err)
+    // JSON invalide envoyé par le client (body-parser) : erreur 4xx, pas une panne serveur
+    const status = err.status >= 400 && err.status < 500 ? err.status : 500
+    if (status === 500) console.error('Erreur serveur :', err)
+    const message = status === 500 ? 'Erreur serveur' : 'Requête invalide'
+    res.status(status).json({ message, errors: [message] })
+})
 
 module.exports = router;

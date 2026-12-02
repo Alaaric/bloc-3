@@ -17,6 +17,9 @@ function authenticateToken(req, res, next) {
     })
 }
 
+// Valeur texte non vide (refuse undefined, null, nombres, objets, chaînes vides)
+const isNonEmptyString = (value) => typeof value === 'string' && value.trim() !== ''
+
 function isAdmin(req, res, next) {
     if (req.user.role !== 'admin') {
         return res.status(403).send('Accès interdit');
@@ -25,26 +28,29 @@ function isAdmin(req, res, next) {
 }
 
 router
-.get('/',authenticateToken, isAdmin, (_, res) => {
+.get('/',authenticateToken, isAdmin, (_, res, next) => {
     const sql = 'SELECT * FROM utilisateurs'
     db.query(sql, (err, results) => {
-        if (err) throw err
+        if (err) return next(err)
         res.json(results)
     })
 })
 
-.post('/register', async (req, res) => {
-    const { name, prenom, email, password, role } = req.body
-    console.log(req.body)
-    const hashedPassword = await bcrypt.hash(password, 10)
-    const sql = 'INSERT INTO utilisateurs (nom, prenom, email, mot_de_passe, role) VALUES (?, ?, ?, ?, ?)'
-    db.query(sql, [name, prenom, email, hashedPassword, role || 'utilisateur'], (err, result) => {
-        if (err) {
-            console.error(err)
-            res.status(500).send('Problème SQL')
+.post('/register', async (req, res, next) => {
+    try {
+        const { name, prenom, email, password, role } = req.body
+        if (![name, prenom, email, password].every(isNonEmptyString)) {
+            return res.status(400).json({ message: 'Nom, prénom, email et mot de passe sont obligatoires' })
         }
-        else res.send('Utilisateur enregistré')
-    })
+        const hashedPassword = await bcrypt.hash(password, 10)
+        const sql = 'INSERT INTO utilisateurs (nom, prenom, email, mot_de_passe, role) VALUES (?, ?, ?, ?, ?)'
+        db.query(sql, [name, prenom, email, hashedPassword, role || 'utilisateur'], (err) => {
+            if (err) return next(err)
+            res.send('Utilisateur enregistré')
+        })
+    } catch (err) {
+        next(err)
+    }
 })
 .get('/pass/:pass', async (req, res)=> {
     //For Test Only
@@ -52,36 +58,46 @@ router
     res.send(hashedPassword)
 })
 
-.put('/:id', authenticateToken, (req, res) => {
+.put('/:id', authenticateToken, (req, res, next) => {
     const { nom, prenom, email, role } = req.body
+    if (![nom, prenom, email, role].every(isNonEmptyString)) {
+        return res.status(400).json({ message: 'Nom, prénom, email et rôle sont obligatoires' })
+    }
     const sql = 'UPDATE utilisateurs SET nom = ?, prenom = ?, email = ?, role = ? WHERE id = ?'
     db.query(sql, [nom, prenom, email, role, req.params.id], (err) => {
-        if (err) throw err
+        if (err) return next(err)
         res.send('Utilisateur mis à jour')
     })
 })
 
-.post('/login', (req, res) => {
+.post('/login', (req, res, next) => {
     const { email, password } = req.body;
+    if (!isNonEmptyString(email) || !isNonEmptyString(password)) {
+        return res.status(400).json({ message: 'Email et mot de passe obligatoires' })
+    }
     const sql = 'SELECT * FROM utilisateurs WHERE email = ?'
     db.query(sql, [email], async (err, results) => {
-        if (err) throw err
+        if (err) return next(err)
         if (results.length === 0) {
             return res.status(400).send('Utilisateur non trouvé')
         }
-        const user = results[0]
-        const isMatch = await bcrypt.compare(password, user.mot_de_passe)
-        if (!isMatch) {
-            return res.status(400).send('Mot de passe incorrect')
-        }
+        try {
+            const user = results[0]
+            const isMatch = await bcrypt.compare(password, user.mot_de_passe)
+            if (!isMatch) {
+                return res.status(400).send('Mot de passe incorrect')
+            }
 
-        const token = jwt.sign({ id: user.id, email: user.email, role: user.role }, JWT_SECRET, { expiresIn: '2h' })
-        res.cookie('token', token, {
-            httpOnly: true,
-            secure: false, // Utiliser 'true' si HTTPS
-            sameSite: 'lax'
-        })
-        res.json({ token })
+            const token = jwt.sign({ id: user.id, email: user.email, role: user.role }, JWT_SECRET, { expiresIn: '2h' })
+            res.cookie('token', token, {
+                httpOnly: true,
+                secure: false, // Utiliser 'true' si HTTPS
+                sameSite: 'lax'
+            })
+            res.json({ token })
+        } catch (error) {
+            next(error)
+        }
     })
 })
 
@@ -90,10 +106,10 @@ router
     res.json({ role: req.user.role });
 })
 
-.get('/:id', authenticateToken, (req, res) => {
+.get('/:id', authenticateToken, (req, res, next) => {
     const sql = 'SELECT * FROM utilisateurs WHERE id = ?'
     db.query(sql, [req.params.id], (err, result) => {
-        if (err) throw err
+        if (err) return next(err)
         res.json(result)
     })
 })
