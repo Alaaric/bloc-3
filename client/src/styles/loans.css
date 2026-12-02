@@ -1,0 +1,117 @@
+/* Module emprunts — charte : bleu #007BFF, gris #6C757D, fond blanc */
+
+.loan-box {
+    margin: 20px 0;
+    padding: 15px 20px;
+    border: 1px solid #ddd;
+    border-radius: 5px;
+    text-align: left;
+}
+
+.loan-box h4 {
+    margin: 0 0 10px;
+    color: #007BFF;
+}
+
+.loan-form {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    box-shadow: none;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 15px;
+}
+
+.loan-form label {
+    display: flex;
+    flex-direction: column;
+    font-size: 14px;
+    gap: 5px;
+}
+
+.loan-form input[type="date"] {
+    width: auto;
+    margin: 0;
+}
+
+/* Les boutons du module reprennent le bleu de la charte (un style global les mettait en noir) */
+.loan-form button,
+.loan-return-button {
+    width: auto;
+    background-color: #007BFF;
+    color: #fff;
+}
+
+.loan-form button:hover:not(:disabled),
+.loan-return-button:hover:not(:disabled) {
+    background-color: #0056b3;
+}
+
+.loan-form button:disabled,
+.loan-return-button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.loan-message {
+    margin: 10px 0 0;
+    text-align: left;
+}
+
+.loan-error {
+    color: #dc3545;
+    font-weight: bold;
+}
+
+.loan-success {
+    color: #198754;
+    font-weight: bold;
+}
+
+/* Bandeau d'alerte de retard */
+.loan-alert {
+    margin: 15px 0;
+    padding: 12px 16px;
+    border: 1px solid #dc3545;
+    border-left: 6px solid #dc3545;
+    border-radius: 5px;
+    background-color: #fdecee;
+    color: #842029;
+    text-align: left;
+}
+
+.loan-alert p {
+    margin: 0;
+    text-align: left;
+}
+
+.loan-alert ul {
+    margin: 8px 0 0;
+    padding-left: 20px;
+}
+
+/* Rappel de retard dans le menu latéral (fond sombre : rouge clair lisible) */
+#sidebar a.sidebar-late {
+    color: #ff8a95;
+    font-weight: bold;
+}
+
+/* Étiquettes de statut (texte + couleur, pas la couleur seule) */
+.loan-badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: bold;
+    color: #fff;
+}
+
+.loan-badge-ongoing { background-color: #007BFF; }
+.loan-badge-late { background-color: #dc3545; }
+.loan-badge-returned { background-color: #6C757D; }
+
+tr.loan-row-late td {
+    background-color: #fdecee;
+}

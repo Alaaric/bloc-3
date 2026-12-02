@@ -30,6 +30,8 @@ USE library;
 -- Structure de la table `livres`
 --
 
+-- `emprunts` référence `livres` et `utilisateurs` : à supprimer en premier
+DROP TABLE IF EXISTS `emprunts`;
 DROP TABLE IF EXISTS `livres`;
 CREATE TABLE `livres` (
   `id` int NOT NULL,
@@ -106,6 +108,35 @@ ALTER TABLE `livres`
 --
 ALTER TABLE `utilisateurs`
   MODIFY `id` int NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=6;
+
+-- --------------------------------------------------------
+
+--
+-- Structure de la table `emprunts`
+--
+
+CREATE TABLE `emprunts` (
+  `id_emprunt` int NOT NULL AUTO_INCREMENT,
+  `id_utilisateur` int NOT NULL,
+  `id_livre` int NOT NULL,
+  `date_emprunt` date NOT NULL,
+  `date_retour_prevue` date NOT NULL,
+  `date_retour_effective` date DEFAULT NULL,
+  PRIMARY KEY (`id_emprunt`),
+  KEY `idx_emprunts_utilisateur` (`id_utilisateur`),
+  KEY `idx_emprunts_livre` (`id_livre`),
+  CONSTRAINT `fk_emprunts_utilisateur` FOREIGN KEY (`id_utilisateur`) REFERENCES `utilisateurs` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `fk_emprunts_livre` FOREIGN KEY (`id_livre`) REFERENCES `livres` (`id`) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+--
+-- Déchargement des données de la table `emprunts`
+-- (le livre 1 est déjà au statut « emprunté » : on lui associe son emprunt, en retard, pour tester l'alerte)
+--
+
+INSERT INTO `emprunts` (`id_utilisateur`, `id_livre`, `date_emprunt`, `date_retour_prevue`, `date_retour_effective`) VALUES
+(2, 1, '2023-11-10', '2023-12-10', NULL);
+
 COMMIT;
 
 /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
