@@ -85,15 +85,17 @@ router
     })
 })
 
+// Doit rester AVANT '/:id' : sinon Express prend "user-role" pour un identifiant
+.get('/user-role', authenticateToken, (req, res) => {
+    res.json({ role: req.user.role });
+})
+
 .get('/:id', authenticateToken, (req, res) => {
     const sql = 'SELECT * FROM utilisateurs WHERE id = ?'
     db.query(sql, [req.params.id], (err, result) => {
         if (err) throw err
         res.json(result)
     })
-})
-.get('/user-role', authenticateToken, (req, res) => {
-    res.json({ role: req.user.role });
 })
 
 module.exports = router
