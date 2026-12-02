@@ -1,6 +1,9 @@
 {
   "scripts": {
-    "prod": "nodemon app.js"
+    "prod": "nodemon app.js",
+    "test": "node --test \"tests/**/*.test.js\"",
+    "test:unit": "node --test \"tests/unit/**/*.test.js\"",
+    "test:functional": "node --test \"tests/functional/**/*.test.js\""
   },
   "dependencies": {
     "bcrypt": "^5.1.1",
