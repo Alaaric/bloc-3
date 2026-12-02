@@ -17,6 +17,10 @@ function authenticateToken(req, res, next) {
     })
 }
 
+const LOGIN_ERROR_MESSAGE = 'Email ou mot de passe incorrect'
+// Faux hash (même coût que les vrais) comparé quand l'e-mail est inconnu
+const DUMMY_HASH = bcrypt.hashSync('mot-de-passe-factice', 10)
+
 // Valeur texte non vide (refuse undefined, null, nombres, objets, chaînes vides)
 const isNonEmptyString = (value) => typeof value === 'string' && value.trim() !== ''
 
@@ -78,14 +82,13 @@ router
     const sql = 'SELECT * FROM utilisateurs WHERE email = ?'
     db.query(sql, [email], async (err, results) => {
         if (err) return next(err)
-        if (results.length === 0) {
-            return res.status(400).send('Utilisateur non trouvé')
-        }
         try {
             const user = results[0]
-            const isMatch = await bcrypt.compare(password, user.mot_de_passe)
-            if (!isMatch) {
-                return res.status(400).send('Mot de passe incorrect')
+            // Même travail bcrypt que l'e-mail existe ou non : sinon le temps de réponse révèle si le compte existe
+            const isMatch = await bcrypt.compare(password, user ? user.mot_de_passe : DUMMY_HASH)
+            // Message unique : on ne dit jamais si c'est l'e-mail ou le mot de passe qui est faux
+            if (!user || !isMatch) {
+                return res.status(400).json({ message: LOGIN_ERROR_MESSAGE })
             }
 
             const token = jwt.sign({ id: user.id, email: user.email, role: user.role }, JWT_SECRET, { expiresIn: '2h' })

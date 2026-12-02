@@ -22,14 +22,21 @@ const Login = ({setUserT}) => {
                 credentials: 'include'
             })
 
-            const data = await response.json()
-
             if (response.ok) {
+                const data = await response.json()
                 setUserT(data)
                 navigate('/dashboard') // Redirige vers le tableau de bord après une connexion réussie
-            } else {
-                setError(data.message || 'Une erreur est survenue. Veuillez réessayer.')
+                return
             }
+
+            // Erreur : l'API répond tantôt en texte ("Mot de passe incorrect"), tantôt en JSON ({ message })
+            const body = await response.text()
+            let message = body
+            try { message = JSON.parse(body).message } catch { /* corps en texte simple : on le garde tel quel */ }
+            const isInputError = response.status >= 400 && response.status < 500
+            setError(isInputError && message && !message.includes('<')
+                ? message
+                : 'Une erreur est survenue. Veuillez réessayer.')
         } catch (err) {
             setError('Une erreur est survenue. Veuillez réessayer.')
         }
