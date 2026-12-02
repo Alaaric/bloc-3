@@ -9,6 +9,7 @@ import Register from './components/Register.jsx'
 import Login from './components/Login.jsx'
 import DashBoard from './components/DashBoard.jsx'
 import MyLoans from './components/MyLoans.jsx'
+import NotFound from './components/NotFound.jsx'
 import './style.css'
 const base = import.meta.env.VITE_BASE_URL || '/'
 
@@ -27,6 +28,8 @@ function App() {
                 <Route path="/add_book" element={<Template userT={userT} page="Ajout d'un livre"><AddBook /></Template>} />
                 <Route path="/book/:bookId" element={<Template userT={userT} page="Détail du livre"><BookDetails /></Template>} />
                 <Route path="/edit_book/:bookId" element={<Template userT={userT} page="Édition du livre"><EditBook /></Template>} />
+                {/* Doit rester en dernier : toute adresse inconnue (ex. /profile, non implémenté) affiche la 404 au lieu d'une page blanche */}
+                <Route path="*" element={<Template userT={userT} page="Page introuvable"><NotFound /></Template>} />
             </Routes>
         </Router>
     );
