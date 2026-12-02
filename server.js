@@ -36,7 +36,7 @@ router.use('/api/users', usersRouter);
 router.use('/api/loans', authenticateToken, loansRouter);
 
 router.post('/api/logout', (req, res) => {
-    req.session.destroy();
+    res.clearCookie('token');
     res.json({ message: 'Déconnexion réussie' });
 });
 
