@@ -29,13 +29,14 @@ const base = import.meta.env.VITE_BASE_URL || '/'
                 credentials: 'include'
             })
 
-            const data = await response.json()
-
-            if (response.status === 200 ) {
+            // Succès : l'API répond en texte simple ("Utilisateur enregistré"), pas en JSON
+            if (response.ok) {
                 navigate('/login')
-            } else {
-                setError(data.message || 'Une erreur est survenue. Veuillez réessayer.')
+                return
             }
+            // Erreur : message JSON de l'API si présent, sinon message générique
+            const data = await response.json().catch(() => ({}))
+            setError(data.message || 'Une erreur est survenue. Veuillez réessayer.')
         } catch (err) {
             setError('Une erreur est survenue. Veuillez réessayer.')
         }
