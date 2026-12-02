@@ -31,6 +31,14 @@ Par exemple pour un utilisateur root sans mot de passe avec une base de donnée 
     mysql -u root library < ./config/library.sql
 ```
 
+3. Configurer l'environnement (secrets et identifiants de base de données, hors du code)
+```shell
+cp .env.example .env
+```
+Puis renseigner dans `.env` : `JWT_SECRET` (longue chaîne aléatoire, par ex. `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`), `DB_USER`, `DB_PASSWORD` et, si besoin, `DB_NAME`.
+Le fichier `.env` n'est jamais commité. Le serveur refuse de démarrer si une variable obligatoire manque.
+En production derrière HTTPS : `COOKIE_SECURE=true` et `ALLOWED_ORIGINS` avec l'adresse publique du site.
+
 
 ### Lancer le projet
 

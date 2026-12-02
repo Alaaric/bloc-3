@@ -6,37 +6,30 @@ const loansRouter = require('./router/loans')
 const cors = require('cors')
 const path = require('path')
 const cookieParser = require('cookie-parser')
-const jwt = require('jsonwebtoken')
 const db = require('./services/database')
+const { allowedOrigins } = require('./config/env')
+const { authenticateToken, authCookieOptions } = require('./middleware/auth')
+const { securityHeaders, requireSameOrigin } = require('./middleware/security')
 
-const JWT_SECRET = "HelloThereImObiWan"
-function authenticateToken(req, res, next) {
-    const token = req.cookies.token
-    if (!token) return res.sendStatus(401)
-
-    jwt.verify(token, JWT_SECRET, (err, user) => {
-        if (err) return res.sendStatus(403)
-        req.user = user
-        next()
-    })
-}
 const corsOptions = {
-    origin: 'https://exam.andragogy.fr',
+    origin: allowedOrigins,
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE',
     credentials: true,
     optionsSuccessStatus: 204
 }
 
 const router = express.Router()
-router.use(bodyParser.json());
+router.use(securityHeaders);                      // en-têtes de sécurité (helmet) sur toutes les réponses
+router.use(bodyParser.json({ limit: '100kb' }));  // corps JSON limité (anti-abus)
 router.use(cors(corsOptions));
 router.use(cookieParser());
+router.use(requireSameOrigin);                    // anti-CSRF : refuse les écritures venant d'un site étranger
 router.use('/api/books', booksrouter);
 router.use('/api/users', usersRouter);
 router.use('/api/loans', authenticateToken, loansRouter);
 
 router.post('/api/logout', (req, res) => {
-    res.clearCookie('token');
+    res.clearCookie('token', authCookieOptions);
     res.json({ message: 'Déconnexion réussie' });
 });
 

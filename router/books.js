@@ -1,6 +1,7 @@
 const express = require('express')
 const router = express.Router()
 const db = require('./../services/database')
+const { authenticateToken, requireRole } = require('./../middleware/auth')
 
 // Champs obligatoires absents (undefined/null) : MySQL refuserait l'écriture, on répond 400 avant
 const missingFields = (body, fields) => fields.filter(field => body[field] === undefined || body[field] === null)
@@ -10,6 +11,7 @@ const badRequest = (res, messages) => res.status(400).json({ message: messages.j
 // Valeur trop longue, date invalide… : c'est une erreur de saisie (400), pas une panne serveur
 const isInvalidDataError = (err) => err.code === 'ER_DATA_TOO_LONG' || err.code === 'ER_TRUNCATED_WRONG_VALUE'
 
+// Lecture publique (liste et fiche) ; ajout, modification et suppression réservés aux administrateurs
 router
 
 .get('/', (_, res, next) => {
@@ -20,7 +22,7 @@ router
     })
 })
 
-.post('/', (req, res, next) => {
+.post('/', authenticateToken, requireRole('admin'), (req, res, next) => {
     const missing = missingFields(req.body, ['title', 'author', 'date_publication', 'isbn', 'description', 'cover'])
     if (missing.length > 0) return badRequest(res, missing.map(field => `Champ manquant : ${field}`))
 
@@ -43,7 +45,7 @@ router
     })
 })
 
-.put('/:id', (req, res, next) => {
+.put('/:id', authenticateToken, requireRole('admin'), (req, res, next) => {
     const missing = missingFields(req.body, ['title', 'author', 'published_date', 'isbn', 'description', 'status', 'photo_url'])
     if (missing.length > 0) return badRequest(res, missing.map(field => `Champ manquant : ${field}`))
 
@@ -58,7 +60,7 @@ router
     })
 })
 
-.delete('/:id', (req, res, next) => {
+.delete('/:id', authenticateToken, requireRole('admin'), (req, res, next) => {
     const sql = 'DELETE FROM livres WHERE id = ?'
     db.query(sql, [req.params.id], (err) => {
         if (err) {

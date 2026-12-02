@@ -1,54 +1,41 @@
 const express = require('express')
 const router = express.Router()
 const bcrypt = require('bcrypt')
-const jwt = require('jsonwebtoken')
 const db = require('./../services/database')
-
-const JWT_SECRET = "HelloThereImObiWan"
-
-function authenticateToken(req, res, next) {
-    const token = req.cookies.token
-    if (!token) return res.sendStatus(401)
-
-    jwt.verify(token, JWT_SECRET, (err, user) => {
-        if (err) return res.sendStatus(403)
-        req.user = user
-        next()
-    })
-}
+const { authenticateToken, requireRole, requireSelfOrAdmin, signToken, authCookieOptions } = require('./../middleware/auth')
 
 const LOGIN_ERROR_MESSAGE = 'Email ou mot de passe incorrect'
 // Faux hash (même coût que les vrais) comparé quand l'e-mail est inconnu
 const DUMMY_HASH = bcrypt.hashSync('mot-de-passe-factice', 10)
 
+const ROLES = ['utilisateur', 'admin']
+// Colonnes renvoyées au client : jamais mot_de_passe (le hash ne quitte pas le serveur)
+const PUBLIC_COLUMNS = 'id, nom, prenom, email, role, date_inscription'
+
 // Valeur texte non vide (refuse undefined, null, nombres, objets, chaînes vides)
 const isNonEmptyString = (value) => typeof value === 'string' && value.trim() !== ''
 
-function isAdmin(req, res, next) {
-    if (req.user.role !== 'admin') {
-        return res.status(403).send('Accès interdit');
-    }
-    next();
-}
-
 router
-.get('/',authenticateToken, isAdmin, (_, res, next) => {
-    const sql = 'SELECT * FROM utilisateurs'
+// Liste de tous les comptes : administrateurs uniquement
+.get('/', authenticateToken, requireRole('admin'), (_, res, next) => {
+    const sql = `SELECT ${PUBLIC_COLUMNS} FROM utilisateurs`
     db.query(sql, (err, results) => {
         if (err) return next(err)
         res.json(results)
     })
 })
 
+// Inscription : le rôle n'est JAMAIS lu dans la requête (sinon n'importe qui s'inscrirait en admin).
+// Un administrateur change un rôle ensuite, via PUT /:id.
 .post('/register', async (req, res, next) => {
     try {
-        const { name, prenom, email, password, role } = req.body
+        const { name, prenom, email, password } = req.body
         if (![name, prenom, email, password].every(isNonEmptyString)) {
             return res.status(400).json({ message: 'Nom, prénom, email et mot de passe sont obligatoires' })
         }
         const hashedPassword = await bcrypt.hash(password, 10)
         const sql = 'INSERT INTO utilisateurs (nom, prenom, email, mot_de_passe, role) VALUES (?, ?, ?, ?, ?)'
-        db.query(sql, [name, prenom, email, hashedPassword, role || 'utilisateur'], (err) => {
+        db.query(sql, [name, prenom, email, hashedPassword, 'utilisateur'], (err) => {
             if (err) return next(err)
             res.send('Utilisateur enregistré')
         })
@@ -56,19 +43,25 @@ router
         next(err)
     }
 })
-.get('/pass/:pass', async (req, res)=> {
-    //For Test Only
-    const hashedPassword = await bcrypt.hash(req.params.pass, 10)
-    res.send(hashedPassword)
-})
 
-.put('/:id', authenticateToken, (req, res, next) => {
+// Modification d'un compte : le sien, ou n'importe lequel pour un administrateur.
+// Seul un administrateur peut changer un rôle (sinon un utilisateur se promouvrait lui-même).
+.put('/:id', authenticateToken, requireSelfOrAdmin(), (req, res, next) => {
     const { nom, prenom, email, role } = req.body
-    if (![nom, prenom, email, role].every(isNonEmptyString)) {
-        return res.status(400).json({ message: 'Nom, prénom, email et rôle sont obligatoires' })
+    if (![nom, prenom, email].every(isNonEmptyString)) {
+        return res.status(400).json({ message: 'Nom, prénom et email sont obligatoires' })
     }
-    const sql = 'UPDATE utilisateurs SET nom = ?, prenom = ?, email = ?, role = ? WHERE id = ?'
-    db.query(sql, [nom, prenom, email, role, req.params.id], (err) => {
+
+    const changesRole = req.user.role === 'admin' && role !== undefined
+    if (changesRole && !ROLES.includes(role)) {
+        return res.status(400).json({ message: `Rôle invalide (attendu : ${ROLES.join(' ou ')})` })
+    }
+
+    const sql = changesRole
+        ? 'UPDATE utilisateurs SET nom = ?, prenom = ?, email = ?, role = ? WHERE id = ?'
+        : 'UPDATE utilisateurs SET nom = ?, prenom = ?, email = ? WHERE id = ?'
+    const params = changesRole ? [nom, prenom, email, role, req.params.id] : [nom, prenom, email, req.params.id]
+    db.query(sql, params, (err) => {
         if (err) return next(err)
         res.send('Utilisateur mis à jour')
     })
@@ -91,13 +84,9 @@ router
                 return res.status(400).json({ message: LOGIN_ERROR_MESSAGE })
             }
 
-            const token = jwt.sign({ id: user.id, email: user.email, role: user.role }, JWT_SECRET, { expiresIn: '2h' })
-            res.cookie('token', token, {
-                httpOnly: true,
-                secure: false, // Utiliser 'true' si HTTPS
-                sameSite: 'lax'
-            })
-            res.json({ token })
+            // Le token voyage uniquement dans un cookie httpOnly : il n'est pas renvoyé dans le corps (illisible par XSS)
+            res.cookie('token', signToken(user), authCookieOptions)
+            res.json({ message: 'Connexion réussie' })
         } catch (error) {
             next(error)
         }
@@ -109,8 +98,9 @@ router
     res.json({ role: req.user.role });
 })
 
-.get('/:id', authenticateToken, (req, res, next) => {
-    const sql = 'SELECT * FROM utilisateurs WHERE id = ?'
+// Lecture d'un compte : le sien, ou n'importe lequel pour un administrateur (jamais le hash du mot de passe)
+.get('/:id', authenticateToken, requireSelfOrAdmin(), (req, res, next) => {
+    const sql = `SELECT ${PUBLIC_COLUMNS} FROM utilisateurs WHERE id = ?`
     db.query(sql, [req.params.id], (err, result) => {
         if (err) return next(err)
         res.json(result)
