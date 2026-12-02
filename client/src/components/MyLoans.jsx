@@ -1,61 +1,12 @@
-import React, { useState, useEffect, useCallback } from 'react'
+import React from 'react'
 import { Link } from 'react-router-dom'
 import './../styles/loans.css'
-const base = import.meta.env.VITE_BASE_URL || '/'
+import { useMyLoans } from './../hooks/useMyLoans'
+import { formatDate } from './../utils/dates'
 
-// "2026-12-10" -> "10/12/2026" (pas de new Date() : évite le décalage de fuseau)
-const formatDate = (value) => {
-    if (!value) return ''
-    const [y, m, d] = value.split('-')
-    return `${d}/${m}/${y}`
-}
-
+// Affichage uniquement : la logique est dans hooks/useMyLoans.js, le réseau dans services/loansApi.js
 const MyLoans = () => {
-    const [loans, setLoans] = useState(null)      // null = chargement
-    const [notLogged, setNotLogged] = useState(false)
-    const [error, setError] = useState('')
-    const [info, setInfo] = useState('')
-    const [returningId, setReturningId] = useState(null)
-
-    const loadLoans = useCallback(() => {
-        return fetch(base + 'api/loans/me', { credentials: 'include' })
-            .then(response => {
-                if (response.status === 401 || response.status === 403) {
-                    setNotLogged(true)
-                    return null
-                }
-                if (!response.ok) throw new Error('Erreur serveur')
-                return response.json()
-            })
-            .then(data => { if (data) setLoans(data) })
-            .catch(() => setError("Impossible de charger vos emprunts."))
-    }, [])
-
-    useEffect(() => { loadLoans() }, [loadLoans])
-
-    const handleReturn = async (loan) => {
-        setError('')
-        setInfo('')
-        setReturningId(loan.id_emprunt)
-        try {
-            const response = await fetch(`${base}api/loans/${loan.id_emprunt}/return`, {
-                method: 'PUT',
-                credentials: 'include'
-            })
-            if (response.ok) {
-                setInfo(`« ${loan.titre} » a bien été rendu. Merci !`)
-            } else {
-                const data = await response.json().catch(() => ({}))
-                setError(data.message || 'Le retour a échoué.')
-            }
-            await loadLoans()
-            window.dispatchEvent(new Event('loans-changed')) // met à jour le rappel du menu latéral
-        } catch {
-            setError('Le retour a échoué (serveur injoignable).')
-        } finally {
-            setReturningId(null)
-        }
-    }
+    const { loans, notLogged, error, info, returningId, giveBack } = useMyLoans()
 
     if (notLogged) {
         return (
@@ -130,7 +81,7 @@ const MyLoans = () => {
                                         {!returned && (
                                             <button
                                                 className="loan-return-button"
-                                                onClick={() => handleReturn(loan)}
+                                                onClick={() => giveBack(loan)}
                                                 disabled={returningId === loan.id_emprunt}
                                             >
                                                 {returningId === loan.id_emprunt ? 'Retour…' : 'Rendre le livre'}

@@ -1,15 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import './../styles/loans.css'
+import { useBorrowBook } from './../hooks/useBorrowBook'
+import { dateInDays } from './../utils/dates'
 const base = import.meta.env.VITE_BASE_URL || '/'
 const MAX_LOAN_DAYS = 30
-
-// Date locale au format AAAA-MM-JJ, à +n jours (toISOString décalerait selon le fuseau)
-const dateInDays = (n) => {
-    const d = new Date()
-    d.setDate(d.getDate() + n)
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
 
 const BookDetails = () => {
     const { bookId } = useParams()
@@ -18,8 +13,7 @@ const BookDetails = () => {
     const [userRole, setUserRole] = useState('')
     const [loggedIn, setLoggedIn] = useState(false)
     const [returnDate, setReturnDate] = useState(dateInDays(MAX_LOAN_DAYS))
-    const [loanError, setLoanError] = useState('')
-    const [borrowing, setBorrowing] = useState(false)
+    const { borrow, borrowing, error: loanError } = useBorrowBook()
 
     useEffect(() => {
         fetch(base + 'api/session', { credentials: 'include' })
@@ -57,26 +51,7 @@ const BookDetails = () => {
 
     const handleBorrow = async (e) => {
         e.preventDefault()
-        setLoanError('')
-        setBorrowing(true)
-        try {
-            const response = await fetch(base + 'api/loans', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                credentials: 'include',
-                body: JSON.stringify({ id_livre: book.id, date_retour_prevue: returnDate })
-            })
-            if (response.ok) {
-                navigate('/loans')
-                return
-            }
-            const data = await response.json().catch(() => ({}))
-            setLoanError(data.message || "L'emprunt a échoué.")
-        } catch {
-            setLoanError("L'emprunt a échoué (serveur injoignable).")
-        } finally {
-            setBorrowing(false)
-        }
+        if (await borrow(book.id, returnDate)) navigate('/loans')
     }
 
     if (!book) {
