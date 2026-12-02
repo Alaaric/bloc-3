@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, Link } from 'react-router-dom'
 
 const Register = () => {
     const [name, setName] = useState('')
@@ -80,7 +80,7 @@ const base = import.meta.env.VITE_BASE_URL || '/'
                 <button type="submit">S'inscrire</button>
             </form>
             {error && <p>{error}</p>}
-            <p>Vous avez déjà un compte ? <a href={`${base}/login`}>Connectez-vous ici</a>.</p>
+            <p>Vous avez déjà un compte ? <Link to="/login">Connectez-vous ici</Link>.</p>
         </div>
     )
 }
